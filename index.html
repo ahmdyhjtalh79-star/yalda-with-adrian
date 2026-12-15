@@ -297,9 +297,9 @@
 </head>
 <body>
 
-<!-- لایه کلیپ ورودی/خروجی -->
+<!-- لایه کلیپ ورودی/خروجی (با صدا) -->
 <div id="clipOverlay">
-  <video id="clipVideo" muted playsinline>
+  <video id="clipVideo" playsinline>
     <source src="./yalda3.mp4" type="video/mp4">
   </video>
   <button id="skipClipBtn">رد کردن کلیپ ⏭</button>
@@ -539,22 +539,25 @@
   }
 
   // ================= پخش کلیپ ورودی/خروجی =================
-  // این تابع کلیپ رو پخش می‌کنه و آهنگ رو قطع می‌کنه
   let clipCallback = null;
   let clipTimeout = null;
 
   function playClip(callback) {
-    // ۱. قطع کردن آهنگ پس‌زمینه (اگه توی بازی‌ها نیستیم)
+    // ۱. قطع کردن آهنگ پس‌زمینه
     bgSongs.forEach(s => s.pause());
     falSong.pause();
     
-    // ۲. نمایش و پخش کلیپ
+    // ۲. نمایش و پخش کلیپ با صدا
     clipCallback = callback;
     clipOverlay.classList.add('active');
     clipVideo.currentTime = 0;
+    clipVideo.muted = false; // اطمینان از اینکه صدا داره
+    clipVideo.volume = 0.8;
     clipVideo.play().catch(e => {
       console.log("خطا در پخش کلیپ:", e);
-      finishClip();
+      // اگه با صدا پخش نشد، بی‌صدا پخش کن
+      clipVideo.muted = true;
+      clipVideo.play().catch(err => finishClip());
     });
 
     // تایمر ایمنی
@@ -562,22 +565,21 @@
       if (clipOverlay.classList.contains('active') && clipVideo.paused) {
         finishClip();
       }
-    }, 1000);
+    }, 1500);
   }
 
   function finishClip() {
     if (clipTimeout) { clearTimeout(clipTimeout); clipTimeout = null; }
     clipVideo.pause();
+    clipVideo.currentTime = 0;
     clipOverlay.classList.remove('active');
     
-    // ۳. اجرای callback (باز کردن صفحه‌ی مقصد)
     if (clipCallback) {
       const cb = clipCallback;
       clipCallback = null;
       cb();
     }
     
-    // ۴. پخش آهنگ پس‌زمینه (به جز توی صفحه‌ی بازی‌ها یا فال)
     if (!isGamePage && isPlaying) {
       bgSongs[bgIndex].play().catch(e => console.log(e));
     }
@@ -618,7 +620,6 @@
 
   function playClick() { sfxClick.currentTime = 0; sfxClick.play().catch(()=>{}); }
 
-  // رفتن به خانه با کلیپ
   function goHomeWithClip() {
     playClip(() => {
       gamesPage.classList.remove('active');
@@ -648,9 +649,8 @@
     playlistPage.classList.remove('active');
   });
 
-  // رفتن به بازی‌ها با کلیپ
   function goToGamesWithClip() {
-    isGamePage = true; // مهم: قبل از playClip ست می‌کنیم تا آهنگ دوباره پخش نشه
+    isGamePage = true;
     playClip(() => {
       mainContent.style.display = 'none';
       gamesPage.classList.add('active');
@@ -666,7 +666,6 @@
     }
   });
 
-  // برگشت از بازی‌ها به خانه با کلیپ
   document.getElementById('backToHomeFromGames').addEventListener('click', () => {
     playClick();
     goHomeWithClip();
@@ -686,7 +685,6 @@
     "دلا بسوز که سوز تو کارها بکند\nنیاز نیم شبی دفع صد بلا بکند"
   ];
 
-  // رفتن به فال با کلیپ
   bigFalBtn.addEventListener('click', () => {
     playClick();
     playClip(() => {
@@ -697,7 +695,6 @@
     });
   });
 
-  // برگشت از فال با کلیپ
   closeFalPage.addEventListener('click', () => {
     playClick();
     falSong.pause(); falSong.currentTime = 0;
@@ -731,7 +728,6 @@
     galleryCounter.textContent = (currentGalleryIndex + 1) + ' / ' + galleryImages.length;
   }
 
-  // رفتن به گالری با کلیپ
   galleryBtn.addEventListener('click', () => {
     playClick();
     playClip(() => {
@@ -741,7 +737,6 @@
     });
   });
 
-  // برگشت از گالری با کلیپ
   closeGalleryBtn.addEventListener('click', () => {
     playClick();
     galleryPage.classList.remove('active');
@@ -782,7 +777,6 @@
     { title: "شب نور", text: "در تاریکی شب یلدا، شمع‌ها روشنایی می‌بخشند.\nامیدوارم زندگی‌ات پر از نور و روشنایی باشد." }
   ];
 
-  // رفتن به کارت تبریک با کلیپ
   cardBtn.addEventListener('click', () => {
     playClick();
     playClip(() => {
@@ -864,7 +858,7 @@
   const ctx = gameCanvas.getContext('2d');
   let catchAnimationId;
   let catchScore = 0;
-  let catchLives = 5; // تعداد جون‌ها بیشتر شد
+  let catchLives = 5;
   let catchRunning = false;
   let items = [];
   let basket = { x: 0, y: 0, w: 120, h: 80 };
@@ -889,9 +883,9 @@
     gameTitle.innerText = "🍎 جمع کردن انارها";
     gameOverlay.classList.add('hidden');
     gameScoreEl.innerText = "امتیاز: 0";
-    gameLivesEl.innerText = "❤️ 5"; // نمایش ۵ جون
+    gameLivesEl.innerText = "❤️ 5";
     catchScore = 0;
-    catchLives = 5; // شروع با ۵ جون
+    catchLives = 5;
     items = [];
     catchRunning = true;
     resizeCanvas();
