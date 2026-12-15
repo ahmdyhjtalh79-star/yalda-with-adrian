@@ -539,22 +539,25 @@
   }
 
   // ================= پخش کلیپ ورودی/خروجی =================
-  // این تابع کلیپ رو پخش می‌کنه و بعد از تموم شدن یا رد کردن، تابع callback رو صدا می‌زنه
+  // این تابع کلیپ رو پخش می‌کنه و آهنگ رو قطع می‌کنه
   let clipCallback = null;
   let clipTimeout = null;
 
   function playClip(callback) {
+    // ۱. قطع کردن آهنگ پس‌زمینه (اگه توی بازی‌ها نیستیم)
+    bgSongs.forEach(s => s.pause());
+    falSong.pause();
+    
+    // ۲. نمایش و پخش کلیپ
     clipCallback = callback;
     clipOverlay.classList.add('active');
     clipVideo.currentTime = 0;
-    
-    // پخش کلیپ (بی‌صدا)
     clipVideo.play().catch(e => {
       console.log("خطا در پخش کلیپ:", e);
-      finishClip(); // اگه پخش نشد، مستقیم برو به callback
+      finishClip();
     });
 
-    // تایمر ایمنی: اگه کلیپ به هر دلیلی پخش نشد، بعد از ۱ ثانیه برو جلو
+    // تایمر ایمنی
     clipTimeout = setTimeout(() => {
       if (clipOverlay.classList.contains('active') && clipVideo.paused) {
         finishClip();
@@ -566,16 +569,22 @@
     if (clipTimeout) { clearTimeout(clipTimeout); clipTimeout = null; }
     clipVideo.pause();
     clipOverlay.classList.remove('active');
+    
+    // ۳. اجرای callback (باز کردن صفحه‌ی مقصد)
     if (clipCallback) {
       const cb = clipCallback;
       clipCallback = null;
       cb();
     }
+    
+    // ۴. پخش آهنگ پس‌زمینه (به جز توی صفحه‌ی بازی‌ها یا فال)
+    if (!isGamePage && isPlaying) {
+      bgSongs[bgIndex].play().catch(e => console.log(e));
+    }
   }
 
   clipVideo.addEventListener('ended', finishClip);
   skipClipBtn.addEventListener('click', () => {
-    // فقط وقتی کلیپ فعاله، رد کن
     if (clipOverlay.classList.contains('active')) {
       finishClip();
     }
@@ -618,13 +627,11 @@
       galleryPage.classList.remove('active');
       mainContent.style.display = 'flex';
       isGamePage = false;
-      if (isPlaying) bgSongs[bgIndex].play().catch(()=>{});
     });
   }
 
   navHome.addEventListener('click', () => {
     playClick();
-    // اگه توی یه صفحه‌ی دیگه هستیم، کلیپ خروجی پخش بشه
     if (gamesPage.classList.contains('active') || falPage.classList.contains('active') || playlistPage.classList.contains('active') || galleryPage.classList.contains('active')) {
       goHomeWithClip();
     }
@@ -643,15 +650,12 @@
 
   // رفتن به بازی‌ها با کلیپ
   function goToGamesWithClip() {
+    isGamePage = true; // مهم: قبل از playClip ست می‌کنیم تا آهنگ دوباره پخش نشه
     playClip(() => {
       mainContent.style.display = 'none';
       gamesPage.classList.add('active');
       gamesMenu.style.display = 'flex';
       gameContainer.classList.remove('active');
-      isGamePage = true;
-      bgSongs.forEach(s => s.pause());
-      falSong.pause();
-      falSong.currentTime = 0;
     });
   }
 
@@ -685,7 +689,6 @@
   // رفتن به فال با کلیپ
   bigFalBtn.addEventListener('click', () => {
     playClick();
-    bgSongs.forEach(s => s.pause());
     playClip(() => {
       falSong.currentTime = 0; falSong.play().catch(e => console.log(e));
       falTextPage.innerText = hafezPoems[Math.floor(Math.random() * hafezPoems.length)];
