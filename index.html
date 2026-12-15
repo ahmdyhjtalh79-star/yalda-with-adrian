@@ -297,7 +297,7 @@
 </head>
 <body>
 
-<!-- لایه کلیپ ورودی/خروجی (بی‌صدا برای پخش سریع) -->
+<!-- لایه کلیپ ورودی/خروجی -->
 <div id="clipOverlay">
   <video id="clipVideo" muted playsinline>
     <source src="./yalda3.mp4" type="video/mp4">
@@ -398,4 +398,869 @@
     <!-- بخش انار -->
     <div id="canvasContainer">
       <canvas id="gameCanvas"></canvas>
-      <div id="gameOverlay" class="
+      <div id="gameOverlay" class="hidden">
+        <h4 id="gameOverText">بازی تموم شد!</h4>
+        <p id="gameFinalScore" style="font-size: 24px; color: #ffd700; margin-bottom: 20px;">امتیاز: 0</p>
+        <button id="restartGameBtn">دوباره بازی کن</button>
+      </div>
+    </div>
+
+    <!-- بخش حافظه -->
+    <div id="memoryBoard" style="display: none;"></div>
+
+    <!-- بخش حدس شاعر -->
+    <div id="poetGameContainer">
+      <div id="poetQuestion">در حال دریافت بیت از اینترنت...</div>
+      <div id="poetInputContainer">
+        <input type="text" id="poetAnswerInput" placeholder="نام شاعر را تایپ کنید..." autocomplete="off">
+        <button id="poetSubmitBtn">ثبت جواب</button>
+      </div>
+      <div id="poetFeedback"></div>
+    </div>
+  </div>
+</div>
+
+<!-- مودال کارت تبریک -->
+<div id="cardModal">
+  <div id="cardContent">
+    <button id="closeCardBtn">✖</button>
+    <h2 id="cardTitle">شب یلدا مبارک</h2>
+    <p id="cardText">متن کارت...</p>
+    <div class="signature">با آرزوی بهترین‌ها ❤️</div>
+    <button id="screenshotBtn">📸 ذخیره عکس</button>
+  </div>
+</div>
+
+<!-- مودال جعبه هدیه -->
+<div id="giftModal">
+  <div id="giftContent">
+    <h3>🎁 یه هدیه برات</h3>
+    <p>
+      این پیام رو از ته قلبم نوشتم:<br>
+      امیدوارم تو این شب یلدا،<br>
+      هر چیزی که آرزو داری به دست بیاری.<br>
+      شاد باشی، سالم باشی و کنار عزیزانت خوشحال.
+    </p>
+    <button id="closeGiftBtn">بستن</button>
+  </div>
+</div>
+
+<!-- مودال هندونه/انار -->
+<div id="fruitModal">
+  <div class="modal-content">
+    <h3 id="fruitModalTitle">🍉 هندونه</h3>
+    <p id="fruitModalText"></p>
+    <button class="close-modal" id="closeFruit">بستن</button>
+  </div>
+</div>
+
+<!-- آهنگ‌ها و افکت‌ها -->
+<audio id="song0" src="./yalda.mp3"></audio>
+<audio id="song1" src="./yalda1.mp3"></audio>
+<video id="song2" src="./yalda6.mp4" style="display:none;" playsinline></video>
+<video id="falSong" src="./yalda6.mp4" style="display:none;" playsinline></video>
+
+<audio id="sfxClick" src="./click.mp3"></audio>
+<audio id="sfxCatch" src="./catch.mp3"></audio>
+<audio id="sfxWin" src="./win.mp3"></audio>
+<audio id="sfxFlip" src="./flip.mp3"></audio>
+<audio id="sfxRight" src="./right.mp3"></audio>
+<audio id="sfxWrong" src="./wrong.mp3"></audio>
+
+<script>
+(function() {
+  'use strict';
+
+  // ================= عناصر مشترک =================
+  const introOverlay = document.getElementById('introOverlay');
+  const introVideo = document.getElementById('introVideo');
+  const mainContent = document.getElementById('mainContent');
+  const typingText = document.getElementById('typingText');
+  const finalMessage = document.getElementById('finalMessage');
+  
+  const clipOverlay = document.getElementById('clipOverlay');
+  const clipVideo = document.getElementById('clipVideo');
+  const skipClipBtn = document.getElementById('skipClipBtn');
+  
+  const song0 = document.getElementById('song0');
+  const song1 = document.getElementById('song1');
+  const song2 = document.getElementById('song2');
+  const falSong = document.getElementById('falSong');
+  
+  const sfxClick = document.getElementById('sfxClick');
+  const sfxCatch = document.getElementById('sfxCatch');
+  const sfxWin = document.getElementById('sfxWin');
+  const sfxFlip = document.getElementById('sfxFlip');
+  const sfxRight = document.getElementById('sfxRight');
+  const sfxWrong = document.getElementById('sfxWrong');
+
+  // ================= تایپ لوپی =================
+  const messages = ['یلدا مبارک', 'شب یلدا مبارک'];
+  let msgIndex = 0, charIndex = 0, isDeleting = false, typingTimer = null;
+  function typeLoop() {
+    const currentMsg = messages[msgIndex];
+    if (!isDeleting) {
+      charIndex++; typingText.textContent = currentMsg.substring(0, charIndex);
+      if (charIndex >= currentMsg.length) { isDeleting = true; typingTimer = setTimeout(typeLoop, 2000); return; }
+      typingTimer = setTimeout(typeLoop, 150);
+    } else {
+      charIndex--; typingText.textContent = currentMsg.substring(0, charIndex);
+      if (charIndex <= 0) { isDeleting = false; msgIndex = (msgIndex + 1) % messages.length; typingTimer = setTimeout(typeLoop, 500); return; }
+      typingTimer = setTimeout(typeLoop, 70);
+    }
+  }
+
+  // ================= کنترل موزیک پس‌زمینه =================
+  const bgSongs = [song0, song1, song2];
+  const songNames = ['آهنگ ۱', 'آهنگ ۲ (ویدیو)', 'آهنگ ۳ (ویدیو)'];
+  let bgIndex = 0;
+  let isPlaying = true; 
+  let isGamePage = false; 
+  bgSongs.forEach(s => s.volume = 0.5);
+  falSong.volume = 0.5;
+
+  bgSongs.forEach(function(song) {
+    song.addEventListener('ended', function() {
+      bgIndex = (bgIndex + 1) % bgSongs.length;
+      bgSongs[bgIndex].currentTime = 0;
+      if (isPlaying && !isGamePage) {
+        bgSongs[bgIndex].play().catch(e => console.log(e));
+        updatePlaylistUI();
+      }
+    });
+  });
+
+  function playSong(index) {
+    bgSongs.forEach(s => s.pause());
+    bgIndex = index;
+    bgSongs[bgIndex].currentTime = 0;
+    bgSongs[bgIndex].play().catch(e => console.log(e));
+    updatePlaylistUI();
+  }
+
+  // ================= پخش کلیپ ورودی/خروجی =================
+  // این تابع کلیپ رو پخش می‌کنه و بعد از تموم شدن یا رد کردن، تابع callback رو صدا می‌زنه
+  let clipCallback = null;
+  let clipTimeout = null;
+
+  function playClip(callback) {
+    clipCallback = callback;
+    clipOverlay.classList.add('active');
+    clipVideo.currentTime = 0;
+    
+    // پخش کلیپ (بی‌صدا)
+    clipVideo.play().catch(e => {
+      console.log("خطا در پخش کلیپ:", e);
+      finishClip(); // اگه پخش نشد، مستقیم برو به callback
+    });
+
+    // تایمر ایمنی: اگه کلیپ به هر دلیلی پخش نشد، بعد از ۱ ثانیه برو جلو
+    clipTimeout = setTimeout(() => {
+      if (clipOverlay.classList.contains('active') && clipVideo.paused) {
+        finishClip();
+      }
+    }, 1000);
+  }
+
+  function finishClip() {
+    if (clipTimeout) { clearTimeout(clipTimeout); clipTimeout = null; }
+    clipVideo.pause();
+    clipOverlay.classList.remove('active');
+    if (clipCallback) {
+      const cb = clipCallback;
+      clipCallback = null;
+      cb();
+    }
+  }
+
+  clipVideo.addEventListener('ended', finishClip);
+  skipClipBtn.addEventListener('click', () => {
+    // فقط وقتی کلیپ فعاله، رد کن
+    if (clipOverlay.classList.contains('active')) {
+      finishClip();
+    }
+  });
+
+  // ================= پخش اولیه =================
+  function startMainSite() {
+    if (mainContent.classList.contains('active')) return;
+    introOverlay.classList.add('hidden');
+    mainContent.classList.add('active');
+    if (!typingTimer) typeLoop();
+    setTimeout(() => { finalMessage.classList.add('show'); setTimeout(() => finalMessage.classList.remove('show'), 7000); }, 3000);
+    
+    bgSongs[0].play().catch(() => { 
+      document.body.addEventListener('click', () => bgSongs[bgIndex].play().catch(err=>console.log(err)), {once:true}); 
+    });
+  }
+
+  introVideo.addEventListener('ended', startMainSite);
+  window.addEventListener('load', () => introVideo.play().catch(e => console.log("برای شروع کلیک کنید")));
+
+  // ================= دکمه‌های سایت =================
+  const navHome = document.getElementById('navHome');
+  const navPlaylist = document.getElementById('navPlaylist');
+  const navGames = document.getElementById('navGames');
+  const gamesPage = document.getElementById('gamesPage');
+  const gamesMenu = document.getElementById('gamesMenu');
+  const gameContainer = document.getElementById('gameContainer');
+  const playlistPage = document.getElementById('playlistPage');
+  const galleryPage = document.getElementById('galleryPage');
+
+  function playClick() { sfxClick.currentTime = 0; sfxClick.play().catch(()=>{}); }
+
+  // رفتن به خانه با کلیپ
+  function goHomeWithClip() {
+    playClip(() => {
+      gamesPage.classList.remove('active');
+      falPage.classList.remove('active');
+      playlistPage.classList.remove('active');
+      galleryPage.classList.remove('active');
+      mainContent.style.display = 'flex';
+      isGamePage = false;
+      if (isPlaying) bgSongs[bgIndex].play().catch(()=>{});
+    });
+  }
+
+  navHome.addEventListener('click', () => {
+    playClick();
+    // اگه توی یه صفحه‌ی دیگه هستیم، کلیپ خروجی پخش بشه
+    if (gamesPage.classList.contains('active') || falPage.classList.contains('active') || playlistPage.classList.contains('active') || galleryPage.classList.contains('active')) {
+      goHomeWithClip();
+    }
+  });
+  
+  navPlaylist.addEventListener('click', () => {
+    playClick();
+    playlistPage.classList.add('active');
+    updatePlaylistUI();
+  });
+
+  document.getElementById('closePlaylistBtn').addEventListener('click', () => {
+    playClick();
+    playlistPage.classList.remove('active');
+  });
+
+  // رفتن به بازی‌ها با کلیپ
+  function goToGamesWithClip() {
+    playClip(() => {
+      mainContent.style.display = 'none';
+      gamesPage.classList.add('active');
+      gamesMenu.style.display = 'flex';
+      gameContainer.classList.remove('active');
+      isGamePage = true;
+      bgSongs.forEach(s => s.pause());
+      falSong.pause();
+      falSong.currentTime = 0;
+    });
+  }
+
+  navGames.addEventListener('click', () => {
+    playClick();
+    if (mainContent.classList.contains('active') || mainContent.style.display !== 'none') {
+      goToGamesWithClip();
+    }
+  });
+
+  // برگشت از بازی‌ها به خانه با کلیپ
+  document.getElementById('backToHomeFromGames').addEventListener('click', () => {
+    playClick();
+    goHomeWithClip();
+  });
+
+  // ================= صفحات داخلی =================
+  const bigFalBtn = document.getElementById('bigFalBtn');
+  const falPage = document.getElementById('falPage');
+  const falTextPage = document.getElementById('falTextPage');
+  const closeFalPage = document.getElementById('closeFalPage');
+  
+  const hafezPoems = [
+    "الا یا ایها الساقی ادر کاسا و ناولها\nکه عشق آسان نمود اول ولی افتاد مشکل‌ها",
+    "دوش دیدم که ملائک در میخانه زدند\nگل آدم بسرشتند و به پیمانه زدند",
+    "رسید مژده که ایام غم نخواهد ماند\nچنان نماند چنین نیز هم نخواهد ماند",
+    "یوسف گمگشته بازآید به کنعان غم مخور\nکلبه احزان شود روزی گلستان غم مخور",
+    "دلا بسوز که سوز تو کارها بکند\nنیاز نیم شبی دفع صد بلا بکند"
+  ];
+
+  // رفتن به فال با کلیپ
+  bigFalBtn.addEventListener('click', () => {
+    playClick();
+    bgSongs.forEach(s => s.pause());
+    playClip(() => {
+      falSong.currentTime = 0; falSong.play().catch(e => console.log(e));
+      falTextPage.innerText = hafezPoems[Math.floor(Math.random() * hafezPoems.length)];
+      falPage.classList.add('active');
+      isGamePage = true;
+    });
+  });
+
+  // برگشت از فال با کلیپ
+  closeFalPage.addEventListener('click', () => {
+    playClick();
+    falSong.pause(); falSong.currentTime = 0;
+    falPage.classList.remove('active');
+    goHomeWithClip();
+  });
+
+  // ================= گالری یلدا =================
+  const galleryBtn = document.getElementById('galleryBtn');
+  const closeGalleryBtn = document.getElementById('closeGalleryBtn');
+  const galleryImageContainer = document.getElementById('galleryImageContainer');
+  const galleryCounter = document.getElementById('galleryCounter');
+  
+  const galleryImages = [
+    './yalda13.jpg', './yalda14.jpg', './yalda15.jpg', './yalda16.jpg', './yalda17.jpg'
+  ];
+  let currentGalleryIndex = 0;
+
+  galleryImages.forEach((src, i) => {
+    const img = document.createElement('img');
+    img.className = 'gallery-img' + (i === 0 ? ' active' : '');
+    img.src = src;
+    galleryImageContainer.appendChild(img);
+  });
+  const galleryImgs = galleryImageContainer.querySelectorAll('.gallery-img');
+
+  function updateGallery() {
+    galleryImgs.forEach((img, i) => {
+      img.classList.toggle('active', i === currentGalleryIndex);
+    });
+    galleryCounter.textContent = (currentGalleryIndex + 1) + ' / ' + galleryImages.length;
+  }
+
+  // رفتن به گالری با کلیپ
+  galleryBtn.addEventListener('click', () => {
+    playClick();
+    playClip(() => {
+      galleryPage.classList.add('active');
+      currentGalleryIndex = 0;
+      updateGallery();
+    });
+  });
+
+  // برگشت از گالری با کلیپ
+  closeGalleryBtn.addEventListener('click', () => {
+    playClick();
+    galleryPage.classList.remove('active');
+    goHomeWithClip();
+  });
+
+  document.getElementById('prevGalleryBtn').addEventListener('click', () => {
+    playClick();
+    currentGalleryIndex = (currentGalleryIndex - 1 + galleryImages.length) % galleryImages.length;
+    updateGallery();
+  });
+
+  document.getElementById('nextGalleryBtn').addEventListener('click', () => {
+    playClick();
+    currentGalleryIndex = (currentGalleryIndex + 1) % galleryImages.length;
+    updateGallery();
+  });
+
+  // ================= کارت تبریک =================
+  const cardBtn = document.getElementById('cardBtn');
+  const cardModal = document.getElementById('cardModal');
+  const closeCardBtn = document.getElementById('closeCardBtn');
+  const screenshotBtn = document.getElementById('screenshotBtn');
+  const cardContent = document.getElementById('cardContent');
+  const cardTitle = document.getElementById('cardTitle');
+  const cardText = document.getElementById('cardText');
+
+  const cards = [
+    { title: "شب یلدا مبارک", text: "بلندترین شب سال را کنار هم بودن جشن می‌گیریم.\nامیدوارم این شب، آغاز روزهای روشن و پر از شادی باشد.\nهندونه و انار و فال حافظ... همه بهانه‌ای برای بودن کنار هم!" },
+    { title: "یلدای گرم", text: "سردی هوا را با گرمای دل‌ها از بین می‌بریم.\nیلدایتان پر از خنده و شادی و خاطرات خوب باشد." },
+    { title: "شب چله", text: "امشب، شب چله است. شبی که با هم بودن را جشن می‌گیریم.\nامیدوارم همیشه شاد و خندان باشی." },
+    { title: "یلدا و حافظ", text: "فال حافظ، هندوانه، انار و شمع...\nاین‌ها نشانه‌های شب یلدا هستند.\nیلدایتان مبارک!" },
+    { title: "آرزوی یلدایی", text: "امیدوارم در این شب طولانی،\nآرزوهایت به اندازه دانه‌های انار، زیاد و شیرین باشد." },
+    { title: "یلدای عشق", text: "یلدا فقط یک شب نیست، بهانه‌ای برای عشق ورزیدن است.\nعشق را به هم هدیه کنیم." },
+    { title: "شب آرزوها", text: "در این شب آرزوها، برایت بهترین‌ها را آرزو می‌کنم.\nشب یلدا مبارک." },
+    { title: "یلدا، شب خانواده", text: "شب یلدا فرصتی است برای دور هم جمع شدن.\nامیدوارم این شب زیبا را با عزیزانت بگذرانی." },
+    { title: "یلدای شاد", text: "هندوانه شیرین، انار سرخ، فال حافظ...\nهمه و همه برای شادی تو.\nیلدا مبارک." },
+    { title: "شب نور", text: "در تاریکی شب یلدا، شمع‌ها روشنایی می‌بخشند.\nامیدوارم زندگی‌ات پر از نور و روشنایی باشد." }
+  ];
+
+  // رفتن به کارت تبریک با کلیپ
+  cardBtn.addEventListener('click', () => {
+    playClick();
+    playClip(() => {
+      const randomCard = cards[Math.floor(Math.random() * cards.length)];
+      cardTitle.innerText = randomCard.title;
+      cardText.innerText = randomCard.text;
+      cardModal.classList.add('active');
+    });
+  });
+  
+  closeCardBtn.addEventListener('click', () => { playClick(); cardModal.classList.remove('active'); });
+
+  screenshotBtn.addEventListener('click', () => {
+    playClick();
+    html2canvas(cardContent, {
+      backgroundColor: '#fff0f5',
+      scale: 2
+    }).then(canvas => {
+      const link = document.createElement('a');
+      link.download = 'yalda-card.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+  });
+
+  // ================= جعبه هدیه (بدون کلیپ) =================
+  const giftBox = document.getElementById('giftBox');
+  const giftModal = document.getElementById('giftModal');
+  const closeGiftBtn = document.getElementById('closeGiftBtn');
+
+  giftBox.addEventListener('click', () => { playClick(); giftModal.classList.add('active'); });
+  closeGiftBtn.addEventListener('click', () => { playClick(); giftModal.classList.remove('active'); });
+
+  // ================= مودال میوه‌ها (بدون کلیپ) =================
+  document.getElementById('watermelonFruit').addEventListener('click', () => {
+    playClick();
+    document.getElementById('fruitModalTitle').innerText = "🍉 هندونه";
+    document.getElementById('fruitModalText').innerText = "هندونه رو که می‌بری، یادت باشه یلدا یعنی کنار هم بودن! 🍉";
+    document.getElementById('fruitModal').classList.add('active');
+  });
+
+  document.getElementById('pomegranateFruit').addEventListener('click', () => {
+    playClick();
+    document.getElementById('fruitModalTitle').innerText = "🍎 انار";
+    document.getElementById('fruitModalText').innerText = "دونه‌های انار، به تعداد لحظه‌های شادِ امسالت باشه! 🍎";
+    document.getElementById('fruitModal').classList.add('active');
+  });
+
+  document.getElementById('closeFruit').addEventListener('click', () => { playClick(); document.getElementById('fruitModal').classList.remove('active'); });
+
+  // ================= منطق بازی‌ها =================
+  const startCatch = document.getElementById('startCatch');
+  const startMemory = document.getElementById('startMemory');
+  const startPoetGame = document.getElementById('startPoetGame');
+  const backToGamesBtn = document.getElementById('backToGamesBtn');
+  const gameTitle = document.getElementById('gameTitle');
+  const gameScoreEl = document.getElementById('gameScore');
+  const gameLivesEl = document.getElementById('gameLives');
+  
+  const canvasContainer = document.getElementById('canvasContainer');
+  const gameCanvas = document.getElementById('gameCanvas');
+  const memoryBoard = document.getElementById('memoryBoard');
+  const poetGameContainer = document.getElementById('poetGameContainer');
+  const gameOverlay = document.getElementById('gameOverlay');
+  const gameOverText = document.getElementById('gameOverText');
+  const gameFinalScore = document.getElementById('gameFinalScore');
+  const restartGameBtn = document.getElementById('restartGameBtn');
+
+  backToGamesBtn.addEventListener('click', () => {
+    playClick();
+    gameContainer.classList.remove('active');
+    gamesMenu.style.display = 'flex';
+    cancelAnimationFrame(catchAnimationId);
+    document.removeEventListener('mousemove', moveBasket);
+    document.removeEventListener('touchmove', moveBasketTouch);
+  });
+
+  // ================= بازی ۱: جمع کردن انار =================
+  const ctx = gameCanvas.getContext('2d');
+  let catchAnimationId;
+  let catchScore = 0;
+  let catchLives = 5; // تعداد جون‌ها بیشتر شد
+  let catchRunning = false;
+  let items = [];
+  let basket = { x: 0, y: 0, w: 120, h: 80 };
+  let lastTime = 0;
+
+  function resizeCanvas() {
+    if (!canvasContainer.clientWidth) return;
+    gameCanvas.width = canvasContainer.clientWidth;
+    gameCanvas.height = canvasContainer.clientHeight;
+    basket.y = gameCanvas.height - 100;
+    basket.x = (gameCanvas.width - basket.w) / 2;
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  startCatch.addEventListener('click', () => {
+    playClick();
+    gamesMenu.style.display = 'none';
+    gameContainer.classList.add('active');
+    canvasContainer.style.display = 'block';
+    memoryBoard.style.display = 'none';
+    poetGameContainer.classList.remove('active');
+    gameTitle.innerText = "🍎 جمع کردن انارها";
+    gameOverlay.classList.add('hidden');
+    gameScoreEl.innerText = "امتیاز: 0";
+    gameLivesEl.innerText = "❤️ 5"; // نمایش ۵ جون
+    catchScore = 0;
+    catchLives = 5; // شروع با ۵ جون
+    items = [];
+    catchRunning = true;
+    resizeCanvas();
+    lastTime = performance.now();
+    catchAnimationId = requestAnimationFrame(updateCatch);
+  });
+
+  function moveBasket(e) {
+    const rect = gameCanvas.getBoundingClientRect();
+    let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    basket.x = clientX - rect.left - basket.w / 2;
+    if (basket.x < 0) basket.x = 0;
+    if (basket.x + basket.w > gameCanvas.width) basket.x = gameCanvas.width - basket.w;
+  }
+  function moveBasketTouch(e) { e.preventDefault(); moveBasket(e); }
+  
+  gameCanvas.addEventListener('mousemove', moveBasket);
+  gameCanvas.addEventListener('touchmove', moveBasketTouch, {passive: false});
+
+  function spawnItem() {
+    const isBomb = Math.random() < 0.2;
+    const x = Math.random() * (gameCanvas.width - 40);
+    items.push({
+      x: x, y: -40, w: 40, h: 40,
+      speed: 2 + Math.random() * 2 + (catchScore * 0.05),
+      type: isBomb ? 'bomb' : 'pomegranate'
+    });
+  }
+
+  function drawPomegranate(x, y, w, h) {
+    ctx.save();
+    ctx.translate(x + w/2, y + h/2);
+    ctx.beginPath();
+    ctx.fillStyle = '#c0392b';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 5;
+    ctx.arc(0, 0, w/2 - 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = '#e74c3c';
+    ctx.shadowBlur = 0;
+    ctx.moveTo(-8, -w/2 + 2);
+    ctx.lineTo(0, -w/2 - 10);
+    ctx.lineTo(8, -w/2 + 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.arc(-w/4, -h/4, w/6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBomb(x, y, w, h) {
+    ctx.save();
+    ctx.translate(x + w/2, y + h/2);
+    ctx.beginPath();
+    ctx.fillStyle = '#333';
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 15;
+    ctx.arc(0, 0, w/2 - 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.strokeStyle = '#e67e22';
+    ctx.lineWidth = 3;
+    ctx.moveTo(0, -w/2 + 5);
+    ctx.lineTo(5, -w/2 - 10);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBasket(x, y, w, h) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.fillStyle = '#8e44ad';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 15;
+    ctx.shadowOffsetY = 5;
+    ctx.roundRect(0, 0, w, h, [10, 10, 20, 20]);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.strokeStyle = '#f1c40f';
+    ctx.lineWidth = 6;
+    ctx.roundRect(0, 0, w, h, [10, 10, 20, 20]);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = 2;
+    for(let i=1; i<4; i++) {
+      ctx.moveTo((w/4)*i, 5);
+      ctx.lineTo((w/4)*i, h-5);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function updateCatch(time) {
+    if (!catchRunning) return;
+    const dt = (time - lastTime) / 1000;
+    lastTime = time;
+    if (Math.random() < 0.03) spawnItem();
+    ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+    drawBasket(basket.x, basket.y, basket.w, basket.h);
+    for (let i = items.length - 1; i >= 0; i--) {
+      let item = items[i];
+      item.y += item.speed;
+      if (item.type === 'pomegranate') drawPomegranate(item.x, item.y, item.w, item.h);
+      else drawBomb(item.x, item.y, item.w, item.h);
+      if (item.y + item.h > basket.y && item.y < basket.y + basket.h &&
+          item.x + item.w > basket.x && item.x < basket.x + basket.w) {
+        if (item.type === 'pomegranate') {
+          catchScore++;
+          gameScoreEl.innerText = "امتیاز: " + catchScore;
+          sfxCatch.currentTime = 0; sfxCatch.play().catch(()=>{});
+        } else {
+          catchLives--;
+          gameLivesEl.innerText = "❤️ " + catchLives;
+          if (catchLives <= 0) endCatchGame();
+        }
+        items.splice(i, 1);
+      } 
+      else if (item.y > gameCanvas.height) {
+        if (item.type === 'pomegranate') {
+          catchLives--;
+          gameLivesEl.innerText = "❤️ " + catchLives;
+          if (catchLives <= 0) endCatchGame();
+        }
+        items.splice(i, 1);
+      }
+    }
+    if (catchRunning) {
+      catchAnimationId = requestAnimationFrame(updateCatch);
+    }
+  }
+
+  function endCatchGame() {
+    catchRunning = false;
+    gameOverlay.classList.remove('hidden');
+    gameOverText.innerText = "بازی تموم شد!";
+    gameFinalScore.innerText = "امتیاز نهایی: " + catchScore;
+  }
+
+  restartGameBtn.addEventListener('click', () => {
+    playClick();
+    gameOverlay.classList.add('hidden');
+    catchScore = 0; catchLives = 5; items = [];
+    gameScoreEl.innerText = "امتیاز: 0";
+    gameLivesEl.innerText = "❤️ 5";
+    catchRunning = true;
+    lastTime = performance.now();
+    catchAnimationId = requestAnimationFrame(updateCatch);
+  });
+
+  // ================= بازی ۲: حافظه =================
+  const memoryIcons = ['🍉', '🍎', '🌟', '🌙', '🕯️', '🍇', '🍒', '❄️'];
+  let memoryFlipped = [];
+  let memoryMatched = 0;
+  let memoryLock = false;
+
+  startMemory.addEventListener('click', () => {
+    playClick();
+    gamesMenu.style.display = 'none';
+    gameContainer.classList.add('active');
+    canvasContainer.style.display = 'none';
+    memoryBoard.style.display = 'grid';
+    poetGameContainer.classList.remove('active');
+    gameTitle.innerText = "🧠 حافظه (حافظ‌خوانی)";
+    gameScoreEl.innerText = "جفت‌ها: 0 / 8";
+    gameLivesEl.innerText = "";
+    initMemoryGame();
+  });
+
+  function initMemoryGame() {
+    memoryBoard.innerHTML = '';
+    memoryFlipped = [];
+    memoryMatched = 0;
+    memoryLock = false;
+    let deck = [...memoryIcons, ...memoryIcons];
+    deck.sort(() => Math.random() - 0.5);
+    deck.forEach((icon, index) => {
+      const card = document.createElement('div');
+      card.className = 'memory-card';
+      card.dataset.icon = icon;
+      card.dataset.index = index;
+      const front = document.createElement('span');
+      front.className = 'front';
+      front.innerText = icon;
+      const back = document.createElement('span');
+      back.className = 'back';
+      back.innerText = '❓';
+      card.appendChild(front);
+      card.appendChild(back);
+      card.addEventListener('click', () => flipCard(card));
+      memoryBoard.appendChild(card);
+    });
+  }
+
+  function flipCard(card) {
+    if (memoryLock) return;
+    if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+    sfxFlip.currentTime = 0; sfxFlip.play().catch(()=>{});
+    card.classList.add('flipped');
+    memoryFlipped.push(card);
+    if (memoryFlipped.length === 2) {
+      memoryLock = true;
+      const [c1, c2] = memoryFlipped;
+      if (c1.dataset.icon === c2.dataset.icon) {
+        setTimeout(() => {
+          c1.classList.add('matched'); c2.classList.add('matched');
+          memoryFlipped = [];
+          memoryLock = false;
+          memoryMatched++;
+          gameScoreEl.innerText = `جفت‌ها: ${memoryMatched} / 8`;
+          if (memoryMatched === 8) {
+            sfxWin.currentTime = 0; sfxWin.play().catch(()=>{});
+            setTimeout(() => {
+              alert("آفرین! همه جفت‌ها رو پیدا کردی! 🎉");
+              backToGamesBtn.click();
+            }, 500);
+          }
+        }, 500);
+      } else {
+        setTimeout(() => {
+          c1.classList.remove('flipped'); c2.classList.remove('flipped');
+          memoryFlipped = [];
+          memoryLock = false;
+        }, 1000);
+      }
+    }
+  }
+
+  // ================= بازی ۳: حدس شاعر =================
+  const poetQuestionEl = document.getElementById('poetQuestion');
+  const poetAnswerInput = document.getElementById('poetAnswerInput');
+  const poetSubmitBtn = document.getElementById('poetSubmitBtn');
+  const poetFeedback = document.getElementById('poetFeedback');
+  
+  let currentPoetName = "";
+  let poetScore = 0;
+  let poetRound = 0;
+  const maxRounds = 5;
+  let isFetchingPoem = false;
+
+  const fallbackPoems = [
+    { text: "الا یا ایها الساقی ادر کاسا و ناولها\nکه عشق آسان نمود اول ولی افتاد مشکل‌ها", poet: "حافظ" },
+    { text: "بنی آدم اعضای یکدیگرند\nکه در آفرینش ز یک گوهرند", poet: "سعدی" },
+    { text: "بشنو از نی چون حکایت می‌کند\nاز جدایی‌ها شکایت می‌کند", poet: "مولانا" },
+    { text: "توانا بود هر که دانا بود\nز دانش دل پیر برنا بود", poet: "فردوسی" },
+    { text: "دوش دیدم که ملائک در میخانه زدند\nگل آدم بسرشتند و به پیمانه زدند", poet: "حافظ" },
+    { text: "چو ایران نباشد تن من مباد\nدر این بوم و بر زنده یک تن مباد", poet: "فردوسی" },
+    { text: "هر کسی از ظن خود شد یار من\nاز درون من نجست اسرار من", poet: "مولانا" },
+    { text: "رسید مژده که ایام غم نخواهد ماند\nچنان نماند چنین نیز هم نخواهد ماند", poet: "حافظ" }
+  ];
+
+  startPoetGame.addEventListener('click', async () => {
+    playClick();
+    gamesMenu.style.display = 'none';
+    gameContainer.classList.add('active');
+    canvasContainer.style.display = 'none';
+    memoryBoard.style.display = 'none';
+    poetGameContainer.classList.add('active');
+    gameTitle.innerText = "📜 حدس شاعر";
+    gameScoreEl.innerText = "امتیاز: 0";
+    gameLivesEl.innerText = "";
+    poetScore = 0;
+    poetRound = 0;
+    poetFeedback.innerText = "";
+    poetAnswerInput.value = "";
+    poetAnswerInput.disabled = false;
+    poetSubmitBtn.disabled = false;
+    await fetchNewPoem();
+  });
+
+  async function fetchNewPoem() {
+    if (isFetchingPoem) return;
+    if (poetRound >= maxRounds) {
+      poetQuestionEl.innerText = `بازی تمام شد! امتیاز شما: ${poetScore} از ${maxRounds * 10}`;
+      poetAnswerInput.disabled = true;
+      poetSubmitBtn.disabled = true;
+      sfxWin.currentTime = 0; sfxWin.play().catch(()=>{});
+      return;
+    }
+
+    isFetchingPoem = true;
+    poetQuestionEl.innerText = "در حال دریافت بیت از گنجور...";
+    poetFeedback.innerText = "";
+    poetAnswerInput.disabled = true;
+    poetSubmitBtn.disabled = true;
+
+    try {
+      const response = await fetch('https://api.ganjoor.net/api/ganjoor/poem/random');
+      
+      if (!response.ok) throw new Error('API Error');
+      
+      const data = await response.json();
+      
+      if (!data || !data.verses || data.verses.length < 2) {
+        throw new Error('Invalid Data');
+      }
+
+      const poetName = data.poet?.name || data.poetName;
+      if (!poetName) throw new Error('Poet Name Missing');
+
+      currentPoetName = poetName;
+      
+      const v1 = data.verses[0]?.text || "";
+      const v2 = data.verses[1]?.text || "";
+      const verseText = v1 + "\n" + v2;
+      
+      poetQuestionEl.innerText = verseText;
+      poetRound++;
+      gameScoreEl.innerText = `امتیاز: ${poetScore} | سوال ${poetRound} از ${maxRounds}`;
+      
+      poetAnswerInput.disabled = false;
+      poetSubmitBtn.disabled = false;
+      poetAnswerInput.focus();
+      
+    } catch (error) {
+      console.error("خطا در API، استفاده از لیست پشتیبان:", error);
+      
+      const randomFallback = fallbackPoems[Math.floor(Math.random() * fallbackPoems.length)];
+      currentPoetName = randomFallback.poet;
+      
+      poetQuestionEl.innerText = randomFallback.text;
+      poetRound++;
+      gameScoreEl.innerText = `امتیاز: ${poetScore} | سوال ${poetRound} از ${maxRounds}`;
+      
+      poetAnswerInput.disabled = false;
+      poetSubmitBtn.disabled = false;
+      poetAnswerInput.focus();
+      
+    } finally {
+      isFetchingPoem = false;
+    }
+  }
+
+  async function submitPoetAnswer() {
+    if (poetAnswerInput.disabled) return;
+    const userAnswer = poetAnswerInput.value.trim();
+    if (!userAnswer) return;
+    
+    poetAnswerInput.disabled = true;
+    poetSubmitBtn.disabled = true;
+    
+    const normalize = (s) => s.replace(/\s+/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+    
+    if (normalize(userAnswer) === normalize(currentPoetName)) {
+      poetFeedback.innerText = `✅ آفرین! درست بود. شاعر: ${currentPoetName}`;
+      poetFeedback.style.color = "#2ecc71";
+      poetScore += 10;
+      sfxRight.currentTime = 0; sfxRight.play().catch(()=>{});
+    } else {
+      poetFeedback.innerText = `❌ اشتباه بود! شاعر درست: ${currentPoetName}`;
+      poetFeedback.style.color = "#e74c3c";
+      sfxWrong.currentTime = 0; sfxWrong.play().catch(()=>{});
+    }
+    
+    gameScoreEl.innerText = `امتیاز: ${poetScore} | سوال ${poetRound} از ${maxRounds}`;
+    
+    setTimeout(async () => {
+      poetAnswerInput.value = "";
+      await fetchNewPoem();
+    }, 2000);
+  }
+
+  poetSubmitBtn.addEventListener('click', submitPoetAnswer);
+  poetAnswerInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') submitPoetAnswer();
+  });
+
+})();
+</script>
+</body>
+</html>
