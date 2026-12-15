@@ -19,7 +19,6 @@
     position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
     background: #000; z-index: 200;
     display: none; align-items: center; justify-content: center;
-    transition: opacity 0.5s ease;
   }
   #clipOverlay.active { display: flex; }
   #clipOverlay video {
@@ -298,9 +297,9 @@
 </head>
 <body>
 
-<!-- لایه کلیپ ورودی/خروجی -->
+<!-- لایه کلیپ ورودی/خروجی (بی‌صدا برای پخش سریع) -->
 <div id="clipOverlay">
-  <video id="clipVideo" playsinline>
+  <video id="clipVideo" muted playsinline>
     <source src="./yalda3.mp4" type="video/mp4">
   </video>
   <button id="skipClipBtn">رد کردن کلیپ ⏭</button>
@@ -382,4 +381,21 @@
     <button class="game-btn" id="startCatch">🍎 جمع کردن انارها</button>
     <button class="game-btn" id="startMemory">🧠 حافظه (حافظ‌خوانی)</button>
     <button class="game-btn" id="startPoetGame">📜 حدس شاعر (اینترنتی)</button>
-    <button class="game-btn" id="backToHomeFromGames" style="background: #555; border-color: #ccc; font-size: 18px; padding: 10px 30px; margin-top
+    <button class="game-btn" id="backToHomeFromGames" style="background: #555; border-color: #ccc; font-size: 18px; padding: 10px 30px; margin-top: 20px;">بازگشت به خانه</button>
+  </div>
+
+  <!-- کانتینر بازی‌ها -->
+  <div id="gameContainer">
+    <div id="gameHeader">
+      <button id="backToGamesBtn">⬅ بازگشت</button>
+      <h3 id="gameTitle">بازی</h3>
+      <div style="display:flex; gap: 20px;">
+        <div id="gameScore">امتیاز: 0</div>
+        <div id="gameLives">❤️ 3</div>
+      </div>
+    </div>
+
+    <!-- بخش انار -->
+    <div id="canvasContainer">
+      <canvas id="gameCanvas"></canvas>
+      <div id="gameOverlay" class="
