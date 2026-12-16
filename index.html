@@ -14,25 +14,6 @@
     background: #0a0510; font-family: 'Vazirmatn', Tahoma, sans-serif; color: #fff;
   }
 
-  /* ===== لایه کلیپ ورودی/خروجی ===== */
-  #clipOverlay {
-    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-    background: #000; z-index: 200;
-    display: none; align-items: center; justify-content: center;
-  }
-  #clipOverlay.active { display: flex; }
-  #clipOverlay video {
-    width: 100%; height: 100%; object-fit: contain;
-  }
-  #skipClipBtn {
-    position: absolute; bottom: 30px; right: 30px;
-    background: rgba(255, 94, 148, 0.8); border: 2px solid #fff;
-    color: #fff; padding: 10px 25px; border-radius: 25px;
-    font-size: 18px; cursor: pointer; z-index: 210;
-    transition: all 0.2s;
-  }
-  #skipClipBtn:hover { background: #ff5e94; transform: scale(1.05); }
-
   /* ===== لایه ویدیوی مقدماتی اول ===== */
   #introOverlay {
     position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
@@ -291,21 +272,12 @@
     #cardContent { padding: 20px; }
     #galleryTitle { font-size: 28px; }
     #galleryImageContainer { height: 50vh; }
-    #skipClipBtn { bottom: 15px; right: 15px; padding: 8px 15px; font-size: 14px; }
   }
 </style>
 </head>
 <body>
 
-<!-- لایه کلیپ ورودی/خروجی (با صدا) -->
-<div id="clipOverlay">
-  <video id="clipVideo" playsinline>
-    <source src="./yalda3.mp4" type="video/mp4">
-  </video>
-  <button id="skipClipBtn">رد کردن کلیپ ⏭</button>
-</div>
-
-<!-- لایه ویدیوی مقدماتی اول -->
+<!-- لایه ویدیوی مقدماتی اول (فقط ورودی اول سایت) -->
 <div id="introOverlay">
   <video id="introVideo" playsinline>
     <source src="./yalda3.mp4" type="video/mp4">
@@ -478,10 +450,6 @@
   const typingText = document.getElementById('typingText');
   const finalMessage = document.getElementById('finalMessage');
   
-  const clipOverlay = document.getElementById('clipOverlay');
-  const clipVideo = document.getElementById('clipVideo');
-  const skipClipBtn = document.getElementById('skipClipBtn');
-  
   const song0 = document.getElementById('song0');
   const song1 = document.getElementById('song1');
   const song2 = document.getElementById('song2');
@@ -538,60 +506,6 @@
     updatePlaylistUI();
   }
 
-  // ================= پخش کلیپ ورودی/خروجی =================
-  let clipCallback = null;
-  let clipTimeout = null;
-
-  function playClip(callback) {
-    // ۱. قطع کردن آهنگ پس‌زمینه
-    bgSongs.forEach(s => s.pause());
-    falSong.pause();
-    
-    // ۲. نمایش و پخش کلیپ با صدا
-    clipCallback = callback;
-    clipOverlay.classList.add('active');
-    clipVideo.currentTime = 0;
-    clipVideo.muted = false; // اطمینان از اینکه صدا داره
-    clipVideo.volume = 0.8;
-    clipVideo.play().catch(e => {
-      console.log("خطا در پخش کلیپ:", e);
-      // اگه با صدا پخش نشد، بی‌صدا پخش کن
-      clipVideo.muted = true;
-      clipVideo.play().catch(err => finishClip());
-    });
-
-    // تایمر ایمنی
-    clipTimeout = setTimeout(() => {
-      if (clipOverlay.classList.contains('active') && clipVideo.paused) {
-        finishClip();
-      }
-    }, 1500);
-  }
-
-  function finishClip() {
-    if (clipTimeout) { clearTimeout(clipTimeout); clipTimeout = null; }
-    clipVideo.pause();
-    clipVideo.currentTime = 0;
-    clipOverlay.classList.remove('active');
-    
-    if (clipCallback) {
-      const cb = clipCallback;
-      clipCallback = null;
-      cb();
-    }
-    
-    if (!isGamePage && isPlaying) {
-      bgSongs[bgIndex].play().catch(e => console.log(e));
-    }
-  }
-
-  clipVideo.addEventListener('ended', finishClip);
-  skipClipBtn.addEventListener('click', () => {
-    if (clipOverlay.classList.contains('active')) {
-      finishClip();
-    }
-  });
-
   // ================= پخش اولیه =================
   function startMainSite() {
     if (mainContent.classList.contains('active')) return;
@@ -620,22 +534,15 @@
 
   function playClick() { sfxClick.currentTime = 0; sfxClick.play().catch(()=>{}); }
 
-  function goHomeWithClip() {
-    playClip(() => {
-      gamesPage.classList.remove('active');
-      falPage.classList.remove('active');
-      playlistPage.classList.remove('active');
-      galleryPage.classList.remove('active');
-      mainContent.style.display = 'flex';
-      isGamePage = false;
-    });
-  }
-
   navHome.addEventListener('click', () => {
     playClick();
-    if (gamesPage.classList.contains('active') || falPage.classList.contains('active') || playlistPage.classList.contains('active') || galleryPage.classList.contains('active')) {
-      goHomeWithClip();
-    }
+    gamesPage.classList.remove('active');
+    falPage.classList.remove('active');
+    playlistPage.classList.remove('active');
+    galleryPage.classList.remove('active');
+    mainContent.style.display = 'flex';
+    isGamePage = false;
+    if (isPlaying) bgSongs[bgIndex].play().catch(()=>{});
   });
   
   navPlaylist.addEventListener('click', () => {
@@ -649,26 +556,24 @@
     playlistPage.classList.remove('active');
   });
 
-  function goToGamesWithClip() {
-    isGamePage = true;
-    playClip(() => {
-      mainContent.style.display = 'none';
-      gamesPage.classList.add('active');
-      gamesMenu.style.display = 'flex';
-      gameContainer.classList.remove('active');
-    });
-  }
-
   navGames.addEventListener('click', () => {
     playClick();
-    if (mainContent.classList.contains('active') || mainContent.style.display !== 'none') {
-      goToGamesWithClip();
-    }
+    mainContent.style.display = 'none';
+    gamesPage.classList.add('active');
+    gamesMenu.style.display = 'flex';
+    gameContainer.classList.remove('active');
+    isGamePage = true;
+    bgSongs.forEach(s => s.pause());
+    falSong.pause();
+    falSong.currentTime = 0;
   });
 
   document.getElementById('backToHomeFromGames').addEventListener('click', () => {
     playClick();
-    goHomeWithClip();
+    gamesPage.classList.remove('active');
+    mainContent.style.display = 'flex';
+    isGamePage = false;
+    if (isPlaying) bgSongs[bgIndex].play().catch(()=>{});
   });
 
   // ================= صفحات داخلی =================
@@ -687,19 +592,19 @@
 
   bigFalBtn.addEventListener('click', () => {
     playClick();
-    playClip(() => {
-      falSong.currentTime = 0; falSong.play().catch(e => console.log(e));
-      falTextPage.innerText = hafezPoems[Math.floor(Math.random() * hafezPoems.length)];
-      falPage.classList.add('active');
-      isGamePage = true;
-    });
+    bgSongs.forEach(s => s.pause());
+    falSong.currentTime = 0; falSong.play().catch(e => console.log(e));
+    falTextPage.innerText = hafezPoems[Math.floor(Math.random() * hafezPoems.length)];
+    falPage.classList.add('active');
+    isGamePage = true;
   });
 
   closeFalPage.addEventListener('click', () => {
     playClick();
-    falSong.pause(); falSong.currentTime = 0;
     falPage.classList.remove('active');
-    goHomeWithClip();
+    falSong.pause(); falSong.currentTime = 0;
+    isGamePage = false;
+    if (isPlaying) bgSongs[bgIndex].play().catch(e => console.log(e));
   });
 
   // ================= گالری یلدا =================
@@ -730,17 +635,14 @@
 
   galleryBtn.addEventListener('click', () => {
     playClick();
-    playClip(() => {
-      galleryPage.classList.add('active');
-      currentGalleryIndex = 0;
-      updateGallery();
-    });
+    galleryPage.classList.add('active');
+    currentGalleryIndex = 0;
+    updateGallery();
   });
 
   closeGalleryBtn.addEventListener('click', () => {
     playClick();
     galleryPage.classList.remove('active');
-    goHomeWithClip();
   });
 
   document.getElementById('prevGalleryBtn').addEventListener('click', () => {
@@ -779,12 +681,10 @@
 
   cardBtn.addEventListener('click', () => {
     playClick();
-    playClip(() => {
-      const randomCard = cards[Math.floor(Math.random() * cards.length)];
-      cardTitle.innerText = randomCard.title;
-      cardText.innerText = randomCard.text;
-      cardModal.classList.add('active');
-    });
+    const randomCard = cards[Math.floor(Math.random() * cards.length)];
+    cardTitle.innerText = randomCard.title;
+    cardText.innerText = randomCard.text;
+    cardModal.classList.add('active');
   });
   
   closeCardBtn.addEventListener('click', () => { playClick(); cardModal.classList.remove('active'); });
@@ -802,7 +702,7 @@
     });
   });
 
-  // ================= جعبه هدیه (بدون کلیپ) =================
+  // ================= جعبه هدیه =================
   const giftBox = document.getElementById('giftBox');
   const giftModal = document.getElementById('giftModal');
   const closeGiftBtn = document.getElementById('closeGiftBtn');
@@ -810,7 +710,7 @@
   giftBox.addEventListener('click', () => { playClick(); giftModal.classList.add('active'); });
   closeGiftBtn.addEventListener('click', () => { playClick(); giftModal.classList.remove('active'); });
 
-  // ================= مودال میوه‌ها (بدون کلیپ) =================
+  // ================= مودال میوه‌ها =================
   document.getElementById('watermelonFruit').addEventListener('click', () => {
     playClick();
     document.getElementById('fruitModalTitle').innerText = "🍉 هندونه";
