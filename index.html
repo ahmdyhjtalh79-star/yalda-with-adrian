@@ -22,6 +22,14 @@
   }
   #introOverlay.hidden { opacity: 0; pointer-events: none; }
   #introVideo { width: 100%; height: 100%; object-fit: contain; }
+  #unmuteBtn {
+    position: absolute; bottom: 30px; right: 30px;
+    background: rgba(255, 94, 148, 0.8); border: 2px solid #fff;
+    color: #fff; padding: 10px 25px; border-radius: 25px;
+    font-size: 18px; cursor: pointer; z-index: 110;
+    display: none;
+  }
+  #unmuteBtn.show { display: block; }
 
   /* ===== لایه سایت اصلی ===== */
   #mainContent {
@@ -198,9 +206,15 @@
   /* ===== بازی انار ===== */
   #canvasContainer { flex: 1; position: relative; width: 100%; height: 100%; overflow: hidden; }
   #gameCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: none; }
-  #gameOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); z-index: 20; }
+  #gameOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.8); z-index: 20; padding: 20px; }
   #gameOverlay.hidden { display: none; }
-  #gameOverlay h4 { font-size: 40px; color: #fff; margin-bottom: 20px; font-family: 'B Titr', Tahoma; }
+  #gameOverlay h4 { font-size: 36px; color: #fff; margin-bottom: 20px; font-family: 'B Titr', Tahoma; text-shadow: 0 0 20px #ff5e94; }
+  #gameOverlay .result-stats { font-size: 20px; line-height: 2; color: #fff; margin-bottom: 25px; text-align: center; }
+  #gameOverlay .result-stats .stat-row { display: flex; justify-content: space-between; gap: 20px; padding: 5px 0; }
+  #gameOverlay .result-stats .stat-row .label { color: #ccc; }
+  #gameOverlay .result-stats .stat-row .value { color: #ffd700; font-weight: bold; }
+  #gameOverlay .result-stats .stat-row .value.bad { color: #e74c3c; }
+  #gameOverlay .result-stats .stat-row .value.good { color: #2ecc71; }
   #gameOverlay button { background: #ff5e94; border: none; border-radius: 25px; padding: 12px 30px; font-size: 20px; color: #fff; cursor: pointer; width: 200px; }
 
   /* ===== بازی حافظه ===== */
@@ -272,16 +286,18 @@
     #cardContent { padding: 20px; }
     #galleryTitle { font-size: 28px; }
     #galleryImageContainer { height: 50vh; }
+    #unmuteBtn { bottom: 15px; right: 15px; padding: 8px 15px; font-size: 14px; }
   }
 </style>
 </head>
 <body>
 
-<!-- لایه ویدیوی مقدماتی اول (فقط ورودی اول سایت) -->
+<!-- لایه ویدیوی مقدماتی اول (پخش خودکار، بی‌صدا) -->
 <div id="introOverlay">
-  <video id="introVideo" playsinline>
+  <video id="introVideo" muted playsinline autoplay>
     <source src="./yalda3.mp4" type="video/mp4">
   </video>
+  <button id="unmuteBtn">🔊 روشن کردن صدا</button>
 </div>
 
 <!-- لایه اصلی سایت -->
@@ -350,7 +366,7 @@
   
   <div id="gamesMenu">
     <h2>🎮 بازی‌های یلدا</h2>
-    <button class="game-btn" id="startCatch">🍎 جمع کردن انارها</button>
+    <button class="game-btn" id="startCatch">🍎 جمع کردن انارها (۳۰ ثانیه)</button>
     <button class="game-btn" id="startMemory">🧠 حافظه (حافظ‌خوانی)</button>
     <button class="game-btn" id="startPoetGame">📜 حدس شاعر (اینترنتی)</button>
     <button class="game-btn" id="backToHomeFromGames" style="background: #555; border-color: #ccc; font-size: 18px; padding: 10px 30px; margin-top: 20px;">بازگشت به خانه</button>
@@ -363,7 +379,7 @@
       <h3 id="gameTitle">بازی</h3>
       <div style="display:flex; gap: 20px;">
         <div id="gameScore">امتیاز: 0</div>
-        <div id="gameLives">❤️ 3</div>
+        <div id="gameLives">⏱️ 30</div>
       </div>
     </div>
 
@@ -371,8 +387,8 @@
     <div id="canvasContainer">
       <canvas id="gameCanvas"></canvas>
       <div id="gameOverlay" class="hidden">
-        <h4 id="gameOverText">بازی تموم شد!</h4>
-        <p id="gameFinalScore" style="font-size: 24px; color: #ffd700; margin-bottom: 20px;">امتیاز: 0</p>
+        <h4 id="gameOverText">زمان تموم شد!</h4>
+        <div class="result-stats" id="resultStats"></div>
         <button id="restartGameBtn">دوباره بازی کن</button>
       </div>
     </div>
@@ -446,6 +462,7 @@
   // ================= عناصر مشترک =================
   const introOverlay = document.getElementById('introOverlay');
   const introVideo = document.getElementById('introVideo');
+  const unmuteBtn = document.getElementById('unmuteBtn');
   const mainContent = document.getElementById('mainContent');
   const typingText = document.getElementById('typingText');
   const finalMessage = document.getElementById('finalMessage');
@@ -506,7 +523,7 @@
     updatePlaylistUI();
   }
 
-  // ================= پخش اولیه =================
+  // ================= پخش اولیه و خودکار کلیپ =================
   function startMainSite() {
     if (mainContent.classList.contains('active')) return;
     introOverlay.classList.add('hidden');
@@ -519,8 +536,32 @@
     });
   }
 
+  // وقتی کلیپ تموم شد
   introVideo.addEventListener('ended', startMainSite);
-  window.addEventListener('load', () => introVideo.play().catch(e => console.log("برای شروع کلیک کنید")));
+  
+  // تلاش برای پخش خودکار کلیپ در لحظه لود (بی‌صدا)
+  window.addEventListener('load', () => {
+    introVideo.play().then(() => {
+      // اگه پخش شد، دکمه روشن کردن صدا رو نشون بده
+      unmuteBtn.classList.add('show');
+    }).catch(e => {
+      console.log("پخش خودکار ممکن نشد:", e);
+      // اگه پخش خودکار نشد، با اولین کلیک روی صفحه پخش کن
+      document.body.addEventListener('click', function once() {
+        introVideo.play();
+        unmuteBtn.classList.add('show');
+        document.body.removeEventListener('click', once);
+      }, { once: true });
+    });
+  });
+
+  // دکمه روشن کردن صدا
+  unmuteBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    introVideo.muted = false;
+    introVideo.volume = 1;
+    unmuteBtn.classList.remove('show');
+  });
 
   // ================= دکمه‌های سایت =================
   const navHome = document.getElementById('navHome');
@@ -743,6 +784,7 @@
   const gameOverlay = document.getElementById('gameOverlay');
   const gameOverText = document.getElementById('gameOverText');
   const gameFinalScore = document.getElementById('gameFinalScore');
+  const resultStats = document.getElementById('resultStats');
   const restartGameBtn = document.getElementById('restartGameBtn');
 
   backToGamesBtn.addEventListener('click', () => {
@@ -754,15 +796,19 @@
     document.removeEventListener('touchmove', moveBasketTouch);
   });
 
-  // ================= بازی ۱: جمع کردن انار =================
+  // ================= بازی ۱: جمع کردن انار (زمان‌دار - ۳۰ ثانیه) =================
   const ctx = gameCanvas.getContext('2d');
   let catchAnimationId;
   let catchScore = 0;
-  let catchLives = 5;
+  let catchPomegranates = 0; // تعداد انار جمع شده
+  let catchBombs = 0; // تعداد بمب خورده
+  let catchMissed = 0; // تعداد انار از دست رفته
   let catchRunning = false;
   let items = [];
   let basket = { x: 0, y: 0, w: 120, h: 80 };
   let lastTime = 0;
+  let timeLeft = 30; // ۳۰ ثانیه
+  let timerInterval = null;
 
   function resizeCanvas() {
     if (!canvasContainer.clientWidth) return;
@@ -773,7 +819,7 @@
   }
   window.addEventListener('resize', resizeCanvas);
 
-  startCatch.addEventListener('click', () => {
+  function startCatchGame() {
     playClick();
     gamesMenu.style.display = 'none';
     gameContainer.classList.add('active');
@@ -783,15 +829,30 @@
     gameTitle.innerText = "🍎 جمع کردن انارها";
     gameOverlay.classList.add('hidden');
     gameScoreEl.innerText = "امتیاز: 0";
-    gameLivesEl.innerText = "❤️ 5";
+    gameLivesEl.innerText = "⏱️ 30";
     catchScore = 0;
-    catchLives = 5;
+    catchPomegranates = 0;
+    catchBombs = 0;
+    catchMissed = 0;
+    timeLeft = 30;
     items = [];
     catchRunning = true;
     resizeCanvas();
     lastTime = performance.now();
     catchAnimationId = requestAnimationFrame(updateCatch);
-  });
+    
+    // شروع تایمر
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      gameLivesEl.innerText = "⏱️ " + timeLeft;
+      if (timeLeft <= 0) {
+        endCatchGame();
+      }
+    }, 1000);
+  }
+
+  startCatch.addEventListener('click', startCatchGame);
 
   function moveBasket(e) {
     const rect = gameCanvas.getBoundingClientRect();
@@ -898,21 +959,21 @@
       if (item.y + item.h > basket.y && item.y < basket.y + basket.h &&
           item.x + item.w > basket.x && item.x < basket.x + basket.w) {
         if (item.type === 'pomegranate') {
-          catchScore++;
+          catchScore += 10;
+          catchPomegranates++;
           gameScoreEl.innerText = "امتیاز: " + catchScore;
           sfxCatch.currentTime = 0; sfxCatch.play().catch(()=>{});
         } else {
-          catchLives--;
-          gameLivesEl.innerText = "❤️ " + catchLives;
-          if (catchLives <= 0) endCatchGame();
+          catchBombs++;
+          catchScore -= 5;
+          if (catchScore < 0) catchScore = 0;
+          gameScoreEl.innerText = "امتیاز: " + catchScore;
         }
         items.splice(i, 1);
       } 
       else if (item.y > gameCanvas.height) {
         if (item.type === 'pomegranate') {
-          catchLives--;
-          gameLivesEl.innerText = "❤️ " + catchLives;
-          if (catchLives <= 0) endCatchGame();
+          catchMissed++;
         }
         items.splice(i, 1);
       }
@@ -924,20 +985,33 @@
 
   function endCatchGame() {
     catchRunning = false;
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     gameOverlay.classList.remove('hidden');
-    gameOverText.innerText = "بازی تموم شد!";
-    gameFinalScore.innerText = "امتیاز نهایی: " + catchScore;
+    gameOverText.innerText = "⏱️ زمان تموم شد!";
+    
+    // محاسبه امتیاز نهایی
+    const finalScore = catchPomegranates * 10 - catchBombs * 5;
+    
+    // نمایش گزارش کامل
+    resultStats.innerHTML = `
+      <div style="font-size: 22px; margin-bottom: 15px; color: #ffd700;">آفرین! تو توی ۳۰ ثانیه:</div>
+      <div class="stat-row"><span class="label">🍎 انار جمع کردی:</span><span class="value good">${catchPomegranates}</span></div>
+      <div class="stat-row"><span class="label">💣 بمب خوردی:</span><span class="value bad">${catchBombs}</span></div>
+      <div class="stat-row"><span class="label">💨 انار از دست دادی:</span><span class="value">${catchMissed}</span></div>
+      <div class="stat-row" style="border-top: 1px solid #555; margin-top: 10px; padding-top: 10px;">
+        <span class="label">🏆 امتیاز نهایی:</span>
+        <span class="value good" style="font-size: 26px;">${finalScore}</span>
+      </div>
+    `;
+    
+    if (finalScore >= 50) {
+      sfxWin.currentTime = 0; sfxWin.play().catch(()=>{});
+    }
   }
 
   restartGameBtn.addEventListener('click', () => {
     playClick();
-    gameOverlay.classList.add('hidden');
-    catchScore = 0; catchLives = 5; items = [];
-    gameScoreEl.innerText = "امتیاز: 0";
-    gameLivesEl.innerText = "❤️ 5";
-    catchRunning = true;
-    lastTime = performance.now();
-    catchAnimationId = requestAnimationFrame(updateCatch);
+    startCatchGame();
   });
 
   // ================= بازی ۲: حافظه =================
