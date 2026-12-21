@@ -22,14 +22,19 @@
   }
   #introOverlay.hidden { opacity: 0; pointer-events: none; }
   #introVideo { width: 100%; height: 100%; object-fit: contain; }
-  #unmuteBtn {
-    position: absolute; bottom: 30px; right: 30px;
-    background: rgba(255, 94, 148, 0.8); border: 2px solid #fff;
-    color: #fff; padding: 10px 25px; border-radius: 25px;
-    font-size: 18px; cursor: pointer; z-index: 110;
-    display: none;
+
+  /* دکمه نامرئی روی ویدیو برای فعال‌سازی صدا */
+  #invisibleSoundBtn {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    z-index: 110;
+    opacity: 0; /* کاملاً نامرئی */
   }
-  #unmuteBtn.show { display: block; }
 
   /* ===== لایه سایت اصلی ===== */
   #mainContent {
@@ -205,16 +210,10 @@
 
   /* ===== بازی انار ===== */
   #canvasContainer { flex: 1; position: relative; width: 100%; height: 100%; overflow: hidden; }
-  #gameCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: none; }
-  #gameOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.8); z-index: 20; padding: 20px; }
+  #gameCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #gameOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); z-index: 20; }
   #gameOverlay.hidden { display: none; }
-  #gameOverlay h4 { font-size: 36px; color: #fff; margin-bottom: 20px; font-family: 'B Titr', Tahoma; text-shadow: 0 0 20px #ff5e94; }
-  #gameOverlay .result-stats { font-size: 20px; line-height: 2; color: #fff; margin-bottom: 25px; text-align: center; }
-  #gameOverlay .result-stats .stat-row { display: flex; justify-content: space-between; gap: 20px; padding: 5px 0; }
-  #gameOverlay .result-stats .stat-row .label { color: #ccc; }
-  #gameOverlay .result-stats .stat-row .value { color: #ffd700; font-weight: bold; }
-  #gameOverlay .result-stats .stat-row .value.bad { color: #e74c3c; }
-  #gameOverlay .result-stats .stat-row .value.good { color: #2ecc71; }
+  #gameOverlay h4 { font-size: 40px; color: #fff; margin-bottom: 20px; font-family: 'B Titr', Tahoma; }
   #gameOverlay button { background: #ff5e94; border: none; border-radius: 25px; padding: 12px 30px; font-size: 20px; color: #fff; cursor: pointer; width: 200px; }
 
   /* ===== بازی حافظه ===== */
@@ -286,18 +285,18 @@
     #cardContent { padding: 20px; }
     #galleryTitle { font-size: 28px; }
     #galleryImageContainer { height: 50vh; }
-    #unmuteBtn { bottom: 15px; right: 15px; padding: 8px 15px; font-size: 14px; }
   }
 </style>
 </head>
 <body>
 
-<!-- لایه ویدیوی مقدماتی اول (پخش خودکار، بی‌صدا) -->
+<!-- لایه ویدیوی مقدماتی اول -->
 <div id="introOverlay">
   <video id="introVideo" muted playsinline autoplay>
     <source src="./yalda3.mp4" type="video/mp4">
   </video>
-  <button id="unmuteBtn">🔊 روشن کردن صدا</button>
+  <!-- دکمه کاملاً نامرئی روی ویدیو برای فعال‌سازی صدا -->
+  <button id="invisibleSoundBtn" aria-label="برای شروع کلیک کنید"></button>
 </div>
 
 <!-- لایه اصلی سایت -->
@@ -366,7 +365,7 @@
   
   <div id="gamesMenu">
     <h2>🎮 بازی‌های یلدا</h2>
-    <button class="game-btn" id="startCatch">🍎 جمع کردن انارها (۳۰ ثانیه)</button>
+    <button class="game-btn" id="startCatch">🍎 جمع کردن انارها</button>
     <button class="game-btn" id="startMemory">🧠 حافظه (حافظ‌خوانی)</button>
     <button class="game-btn" id="startPoetGame">📜 حدس شاعر (اینترنتی)</button>
     <button class="game-btn" id="backToHomeFromGames" style="background: #555; border-color: #ccc; font-size: 18px; padding: 10px 30px; margin-top: 20px;">بازگشت به خانه</button>
@@ -379,7 +378,7 @@
       <h3 id="gameTitle">بازی</h3>
       <div style="display:flex; gap: 20px;">
         <div id="gameScore">امتیاز: 0</div>
-        <div id="gameLives">⏱️ 30</div>
+        <div id="gameLives">❤️ 3</div>
       </div>
     </div>
 
@@ -387,8 +386,8 @@
     <div id="canvasContainer">
       <canvas id="gameCanvas"></canvas>
       <div id="gameOverlay" class="hidden">
-        <h4 id="gameOverText">زمان تموم شد!</h4>
-        <div class="result-stats" id="resultStats"></div>
+        <h4 id="gameOverText">بازی تموم شد!</h4>
+        <p id="gameFinalScore" style="font-size: 24px; color: #ffd700; margin-bottom: 20px;">امتیاز: 0</p>
         <button id="restartGameBtn">دوباره بازی کن</button>
       </div>
     </div>
@@ -459,10 +458,9 @@
 (function() {
   'use strict';
 
-  // ================= عناصر مشترک =================
   const introOverlay = document.getElementById('introOverlay');
   const introVideo = document.getElementById('introVideo');
-  const unmuteBtn = document.getElementById('unmuteBtn');
+  const invisibleSoundBtn = document.getElementById('invisibleSoundBtn');
   const mainContent = document.getElementById('mainContent');
   const typingText = document.getElementById('typingText');
   const finalMessage = document.getElementById('finalMessage');
@@ -523,44 +521,49 @@
     updatePlaylistUI();
   }
 
-  // ================= پخش اولیه و خودکار کلیپ =================
+  // ================= پخش اولیه و دکمه نامرئی =================
+  let mainSiteStarted = false;
+
   function startMainSite() {
-    if (mainContent.classList.contains('active')) return;
+    if (mainSiteStarted) return;
+    mainSiteStarted = true;
     introOverlay.classList.add('hidden');
     mainContent.classList.add('active');
     if (!typingTimer) typeLoop();
     setTimeout(() => { finalMessage.classList.add('show'); setTimeout(() => finalMessage.classList.remove('show'), 7000); }, 3000);
     
-    bgSongs[0].play().catch(() => { 
-      document.body.addEventListener('click', () => bgSongs[bgIndex].play().catch(err=>console.log(err)), {once:true}); 
-    });
+    // پخش آهنگ پس‌زمینه
+    bgSongs[0].play().catch(e => console.log(e));
   }
 
-  // وقتی کلیپ تموم شد
-  introVideo.addEventListener('ended', startMainSite);
-  
-  // تلاش برای پخش خودکار کلیپ در لحظه لود (بی‌صدا)
-  window.addEventListener('load', () => {
-    introVideo.play().then(() => {
-      // اگه پخش شد، دکمه روشن کردن صدا رو نشون بده
-      unmuteBtn.classList.add('show');
-    }).catch(e => {
-      console.log("پخش خودکار ممکن نشد:", e);
-      // اگه پخش خودکار نشد، با اولین کلیک روی صفحه پخش کن
-      document.body.addEventListener('click', function once() {
-        introVideo.play();
-        unmuteBtn.classList.add('show');
-        document.body.removeEventListener('click', once);
-      }, { once: true });
-    });
+  // با لمس/کلیک روی دکمه نامرئی:
+  // 1. صدا رو فعال کن
+  // 2. ویدیو رو با صدا پخش کن
+  invisibleSoundBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    // فعال کردن صدا
+    introVideo.muted = false;
+    introVideo.volume = 1;
+    // پخش ویدیو با صدا
+    introVideo.play().catch(err => console.log(err));
   });
 
-  // دکمه روشن کردن صدا
-  unmuteBtn.addEventListener('click', (e) => {
+  // با لمس/کلیک روی خود ویدیو هم همین کار انجام بشه
+  introVideo.addEventListener('click', (e) => {
     e.stopPropagation();
     introVideo.muted = false;
     introVideo.volume = 1;
-    unmuteBtn.classList.remove('show');
+    introVideo.play().catch(err => console.log(err));
+  });
+
+  // وقتی ویدیو تموم شد، برو به سایت اصلی
+  introVideo.addEventListener('ended', startMainSite);
+
+  // تلاش برای پخش خودکار ویدیو (بی‌صدا) در لحظه لود
+  window.addEventListener('load', () => {
+    introVideo.play().catch(e => {
+      console.log("پخش خودکار ممکن نشد:", e);
+    });
   });
 
   // ================= دکمه‌های سایت =================
@@ -784,7 +787,6 @@
   const gameOverlay = document.getElementById('gameOverlay');
   const gameOverText = document.getElementById('gameOverText');
   const gameFinalScore = document.getElementById('gameFinalScore');
-  const resultStats = document.getElementById('resultStats');
   const restartGameBtn = document.getElementById('restartGameBtn');
 
   backToGamesBtn.addEventListener('click', () => {
@@ -796,30 +798,27 @@
     document.removeEventListener('touchmove', moveBasketTouch);
   });
 
-  // ================= بازی ۱: جمع کردن انار (زمان‌دار - ۳۰ ثانیه) =================
+  // ================= بازی ۱: جمع کردن انار =================
   const ctx = gameCanvas.getContext('2d');
   let catchAnimationId;
   let catchScore = 0;
-  let catchPomegranates = 0; // تعداد انار جمع شده
-  let catchBombs = 0; // تعداد بمب خورده
-  let catchMissed = 0; // تعداد انار از دست رفته
+  let catchLives = 5;
   let catchRunning = false;
   let items = [];
   let basket = { x: 0, y: 0, w: 120, h: 80 };
   let lastTime = 0;
-  let timeLeft = 30; // ۳۰ ثانیه
-  let timerInterval = null;
 
   function resizeCanvas() {
-    if (!canvasContainer.clientWidth) return;
-    gameCanvas.width = canvasContainer.clientWidth;
-    gameCanvas.height = canvasContainer.clientHeight;
-    basket.y = gameCanvas.height - 100;
-    basket.x = (gameCanvas.width - basket.w) / 2;
+    const w = canvasContainer.clientWidth || window.innerWidth;
+    const h = canvasContainer.clientHeight || window.innerHeight;
+    gameCanvas.width = w;
+    gameCanvas.height = h;
+    basket.y = h - 100;
+    if (basket.x === 0) basket.x = (w - basket.w) / 2;
   }
-  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('resize', () => { if (catchRunning) resizeCanvas(); });
 
-  function startCatchGame() {
+  startCatch.addEventListener('click', () => {
     playClick();
     gamesMenu.style.display = 'none';
     gameContainer.classList.add('active');
@@ -829,35 +828,26 @@
     gameTitle.innerText = "🍎 جمع کردن انارها";
     gameOverlay.classList.add('hidden');
     gameScoreEl.innerText = "امتیاز: 0";
-    gameLivesEl.innerText = "⏱️ 30";
+    gameLivesEl.innerText = "❤️ 5";
     catchScore = 0;
-    catchPomegranates = 0;
-    catchBombs = 0;
-    catchMissed = 0;
-    timeLeft = 30;
+    catchLives = 5;
     items = [];
+    basket.x = 0;
     catchRunning = true;
-    resizeCanvas();
-    lastTime = performance.now();
-    catchAnimationId = requestAnimationFrame(updateCatch);
-    
-    // شروع تایمر
-    if (timerInterval) clearInterval(timerInterval);
-    timerInterval = setInterval(() => {
-      timeLeft--;
-      gameLivesEl.innerText = "⏱️ " + timeLeft;
-      if (timeLeft <= 0) {
-        endCatchGame();
-      }
-    }, 1000);
-  }
-
-  startCatch.addEventListener('click', startCatchGame);
+    requestAnimationFrame(() => {
+      resizeCanvas();
+      lastTime = performance.now();
+      catchAnimationId = requestAnimationFrame(updateCatch);
+    });
+  });
 
   function moveBasket(e) {
+    if (!catchRunning) return;
     const rect = gameCanvas.getBoundingClientRect();
     let clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    basket.x = clientX - rect.left - basket.w / 2;
+    let relX = clientX - rect.left;
+    relX = relX * (gameCanvas.width / rect.width);
+    basket.x = relX - basket.w / 2;
     if (basket.x < 0) basket.x = 0;
     if (basket.x + basket.w > gameCanvas.width) basket.x = gameCanvas.width - basket.w;
   }
@@ -959,59 +949,44 @@
       if (item.y + item.h > basket.y && item.y < basket.y + basket.h &&
           item.x + item.w > basket.x && item.x < basket.x + basket.w) {
         if (item.type === 'pomegranate') {
-          catchScore += 10;
-          catchPomegranates++;
+          catchScore++;
           gameScoreEl.innerText = "امتیاز: " + catchScore;
           sfxCatch.currentTime = 0; sfxCatch.play().catch(()=>{});
         } else {
-          catchBombs++;
-          catchScore -= 5;
-          if (catchScore < 0) catchScore = 0;
-          gameScoreEl.innerText = "امتیاز: " + catchScore;
+          catchLives--;
+          gameLivesEl.innerText = "❤️ " + catchLives;
+          if (catchLives <= 0) endCatchGame();
         }
         items.splice(i, 1);
       } 
       else if (item.y > gameCanvas.height) {
         if (item.type === 'pomegranate') {
-          catchMissed++;
+          catchLives--;
+          gameLivesEl.innerText = "❤️ " + catchLives;
+          if (catchLives <= 0) endCatchGame();
         }
         items.splice(i, 1);
       }
     }
-    if (catchRunning) {
-      catchAnimationId = requestAnimationFrame(updateCatch);
-    }
+    if (catchRunning) catchAnimationId = requestAnimationFrame(updateCatch);
   }
 
   function endCatchGame() {
     catchRunning = false;
-    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     gameOverlay.classList.remove('hidden');
-    gameOverText.innerText = "⏱️ زمان تموم شد!";
-    
-    // محاسبه امتیاز نهایی
-    const finalScore = catchPomegranates * 10 - catchBombs * 5;
-    
-    // نمایش گزارش کامل
-    resultStats.innerHTML = `
-      <div style="font-size: 22px; margin-bottom: 15px; color: #ffd700;">آفرین! تو توی ۳۰ ثانیه:</div>
-      <div class="stat-row"><span class="label">🍎 انار جمع کردی:</span><span class="value good">${catchPomegranates}</span></div>
-      <div class="stat-row"><span class="label">💣 بمب خوردی:</span><span class="value bad">${catchBombs}</span></div>
-      <div class="stat-row"><span class="label">💨 انار از دست دادی:</span><span class="value">${catchMissed}</span></div>
-      <div class="stat-row" style="border-top: 1px solid #555; margin-top: 10px; padding-top: 10px;">
-        <span class="label">🏆 امتیاز نهایی:</span>
-        <span class="value good" style="font-size: 26px;">${finalScore}</span>
-      </div>
-    `;
-    
-    if (finalScore >= 50) {
-      sfxWin.currentTime = 0; sfxWin.play().catch(()=>{});
-    }
+    gameOverText.innerText = "بازی تموم شد!";
+    gameFinalScore.innerText = "امتیاز نهایی: " + catchScore;
   }
 
   restartGameBtn.addEventListener('click', () => {
     playClick();
-    startCatchGame();
+    gameOverlay.classList.add('hidden');
+    catchScore = 0; catchLives = 5; items = [];
+    gameScoreEl.innerText = "امتیاز: 0";
+    gameLivesEl.innerText = "❤️ 5";
+    catchRunning = true;
+    lastTime = performance.now();
+    catchAnimationId = requestAnimationFrame(updateCatch);
   });
 
   // ================= بازی ۲: حافظه =================
@@ -1152,20 +1127,13 @@
 
     try {
       const response = await fetch('https://api.ganjoor.net/api/ganjoor/poem/random');
-      
       if (!response.ok) throw new Error('API Error');
-      
       const data = await response.json();
-      
-      if (!data || !data.verses || data.verses.length < 2) {
-        throw new Error('Invalid Data');
-      }
-
+      if (!data || !data.verses || data.verses.length < 2) throw new Error('Invalid Data');
       const poetName = data.poet?.name || data.poetName;
       if (!poetName) throw new Error('Poet Name Missing');
 
       currentPoetName = poetName;
-      
       const v1 = data.verses[0]?.text || "";
       const v2 = data.verses[1]?.text || "";
       const verseText = v1 + "\n" + v2;
@@ -1180,18 +1148,14 @@
       
     } catch (error) {
       console.error("خطا در API، استفاده از لیست پشتیبان:", error);
-      
       const randomFallback = fallbackPoems[Math.floor(Math.random() * fallbackPoems.length)];
       currentPoetName = randomFallback.poet;
-      
       poetQuestionEl.innerText = randomFallback.text;
       poetRound++;
       gameScoreEl.innerText = `امتیاز: ${poetScore} | سوال ${poetRound} از ${maxRounds}`;
-      
       poetAnswerInput.disabled = false;
       poetSubmitBtn.disabled = false;
       poetAnswerInput.focus();
-      
     } finally {
       isFetchingPoem = false;
     }
@@ -1204,7 +1168,6 @@
     
     poetAnswerInput.disabled = true;
     poetSubmitBtn.disabled = true;
-    
     const normalize = (s) => s.replace(/\s+/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک');
     
     if (normalize(userAnswer) === normalize(currentPoetName)) {
@@ -1217,19 +1180,12 @@
       poetFeedback.style.color = "#e74c3c";
       sfxWrong.currentTime = 0; sfxWrong.play().catch(()=>{});
     }
-    
     gameScoreEl.innerText = `امتیاز: ${poetScore} | سوال ${poetRound} از ${maxRounds}`;
-    
-    setTimeout(async () => {
-      poetAnswerInput.value = "";
-      await fetchNewPoem();
-    }, 2000);
+    setTimeout(async () => { poetAnswerInput.value = ""; await fetchNewPoem(); }, 2000);
   }
 
   poetSubmitBtn.addEventListener('click', submitPoetAnswer);
-  poetAnswerInput.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') submitPoetAnswer();
-  });
+  poetAnswerInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') submitPoetAnswer(); });
 
 })();
 </script>
